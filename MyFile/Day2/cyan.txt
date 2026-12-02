@@ -41,7 +41,7 @@
          RGB_B_ON();
          delay_us(50);
  
-         /* CYAN LED ON (RED + BLUE) */
+         /* CYAN LED ON (GREEN + BLUE) */
          rgb_off();
          RGB_G_ON();
          RGB_B_ON();
