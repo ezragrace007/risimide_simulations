@@ -3,73 +3,42 @@
 #define printf sim_printf
 extern int sim_printf(const char* fmt, ...);
 
-#define GPIO_DIR_REG 0x40000000
-#define GPIO_IN_REG 0x40000004
-#define GPIO_OUT_REG 0x40000008
+#define GPIO_DIR 0x40000000
+#define GPIO_IN 0x40000004
+#define GPIO_OUT 0x40000008
 
-#define DIR_HOME_STEP_LOW 0x01 
-#define DIR_HOME_STEP_HIGH 0x05 
-#define DIR_END_STEP_LOW 0x03 
-#define DIR_END_STEP_HIGH 0x07 
-
-#define HOME_SENSOR_MASK 0x08
-#define END_SENSOR_MASK 0x10
-
-#define MAX_STEPS 50
 
 void fw_main(void)
 {
-    int home_to_end_pulses = 0;
-    int safety_count = 0;
+    int pulses = 0;
 
-    WRITE_REGISTER(GPIO_DIR_REG, 0x07);
-
-    WRITE_REGISTER(GPIO_OUT_REG, DIR_HOME_STEP_LOW);
+    WRITE_REGISTER(GPIO_DIR, 0x07);
+    WRITE_REGISTER(GPIO_OUT, 0x01);
     delay_us(20);
 
-    while (!(READ_REGISTER(GPIO_IN_REG) & HOME_SENSOR_MASK) && safety_count < MAX_STEPS)
+    while (!(READ_REGISTER(GPIO_IN) & 0x08))
     {
-
-        WRITE_REGISTER(GPIO_OUT_REG, DIR_HOME_STEP_HIGH);
+        WRITE_REGISTER(GPIO_OUT, 0x05);
         delay_us(20);
-        WRITE_REGISTER(GPIO_OUT_REG, DIR_HOME_STEP_LOW);
+        WRITE_REGISTER(GPIO_OUT, 0x01);
         delay_us(200);
-
-        safety_count++;
+        pulses++;
     }
 
-    if (!(READ_REGISTER(GPIO_IN_REG) & HOME_SENSOR_MASK))
-    {
-        printf("<t:e> <m:fw> Error: Failed to reach HOME limit.\n");
-        while (1) { delay_us(10); }
-    }
-
-    WRITE_REGISTER(GPIO_OUT_REG, DIR_END_STEP_LOW);
+    pulses = 0;
+    WRITE_REGISTER(GPIO_OUT, 0x03);
     delay_us(20);
-    safety_count = 0;
 
-    while (!(READ_REGISTER(GPIO_IN_REG) & END_SENSOR_MASK) && safety_count < MAX_STEPS)
+    while (!(READ_REGISTER(GPIO_IN) & 0x10))
     {
-   
-        WRITE_REGISTER(GPIO_OUT_REG, DIR_END_STEP_HIGH);
+        WRITE_REGISTER(GPIO_OUT, 0x07);
         delay_us(20);
-        WRITE_REGISTER(GPIO_OUT_REG, DIR_END_STEP_LOW);
+        WRITE_REGISTER(GPIO_OUT, 0x03);
         delay_us(200);
-
-        home_to_end_pulses++;
-        safety_count++;
+        pulses++;
     }
 
-    if (READ_REGISTER(GPIO_IN_REG) & END_SENSOR_MASK)
-    {
-        printf("<t:i> <m:fw> Step pulses from HOME to END: %d\n", home_to_end_pulses);
-    }
-    else
-    {
-        printf("<t:e> <m:fw> Error: Failed to reach END limit.\n");
-    }
-
-    WRITE_REGISTER(GPIO_OUT_REG, 0x00);
+    printf("<t:i> <m:fw> Pulses from HOME to END: %d\n", pulses);
 
     while (1)
     {
