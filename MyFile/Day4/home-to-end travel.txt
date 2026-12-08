@@ -1,0 +1,78 @@
+#include "halo.h"
+
+#define printf sim_printf
+extern int sim_printf(const char* fmt, ...);
+
+#define GPIO_DIR_REG 0x40000000
+#define GPIO_IN_REG 0x40000004
+#define GPIO_OUT_REG 0x40000008
+
+#define DIR_HOME_STEP_LOW 0x01 
+#define DIR_HOME_STEP_HIGH 0x05 
+#define DIR_END_STEP_LOW 0x03 
+#define DIR_END_STEP_HIGH 0x07 
+
+#define HOME_SENSOR_MASK 0x08
+#define END_SENSOR_MASK 0x10
+
+#define MAX_STEPS 50
+
+void fw_main(void)
+{
+    int home_to_end_pulses = 0;
+    int safety_count = 0;
+
+    WRITE_REGISTER(GPIO_DIR_REG, 0x07);
+
+    WRITE_REGISTER(GPIO_OUT_REG, DIR_HOME_STEP_LOW);
+    delay_us(20);
+
+    while (!(READ_REGISTER(GPIO_IN_REG) & HOME_SENSOR_MASK) && safety_count < MAX_STEPS)
+    {
+
+        WRITE_REGISTER(GPIO_OUT_REG, DIR_HOME_STEP_HIGH);
+        delay_us(20);
+        WRITE_REGISTER(GPIO_OUT_REG, DIR_HOME_STEP_LOW);
+        delay_us(200);
+
+        safety_count++;
+    }
+
+    if (!(READ_REGISTER(GPIO_IN_REG) & HOME_SENSOR_MASK))
+    {
+        printf("<t:e> <m:fw> Error: Failed to reach HOME limit.\n");
+        while (1) { delay_us(10); }
+    }
+
+    WRITE_REGISTER(GPIO_OUT_REG, DIR_END_STEP_LOW);
+    delay_us(20);
+    safety_count = 0;
+
+    while (!(READ_REGISTER(GPIO_IN_REG) & END_SENSOR_MASK) && safety_count < MAX_STEPS)
+    {
+   
+        WRITE_REGISTER(GPIO_OUT_REG, DIR_END_STEP_HIGH);
+        delay_us(20);
+        WRITE_REGISTER(GPIO_OUT_REG, DIR_END_STEP_LOW);
+        delay_us(200);
+
+        home_to_end_pulses++;
+        safety_count++;
+    }
+
+    if (READ_REGISTER(GPIO_IN_REG) & END_SENSOR_MASK)
+    {
+        printf("<t:i> <m:fw> Step pulses from HOME to END: %d\n", home_to_end_pulses);
+    }
+    else
+    {
+        printf("<t:e> <m:fw> Error: Failed to reach END limit.\n");
+    }
+
+    WRITE_REGISTER(GPIO_OUT_REG, 0x00);
+
+    while (1)
+    {
+        delay_us(10);
+    }
+}
